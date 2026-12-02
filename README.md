@@ -12,31 +12,42 @@
 ## 功能（与 iOS 版一致）
 
 - 上午/下午分开填写：公司 / 外出客户 + 销售 + 售前售后
-- 可选添加晚上记录
+- 可选添加晚上记录（加班单独拆一行，与不同客户同样处理）
 - 销售名单可增删改，客户名自动记忆
-- 每日多条定时提醒（预置 12:00、18:00，可自加），每月 1 号导出提醒
+- 首页默认显示当天日期
+- 日多条定时提醒（预置 12:00、18:00，可自加），每月 1 号导出提醒
+- 提醒使用**系统精确闹钟**（`setAlarmClock`，状态栏有闹钟图标，触发后自动排下一次）
+- 月历页：显示周几、周末标黄、统计卡（外出次数 / 在公司天数）
 - 数据备份导出 / 清空
-- 一键导出 XLSX：
+- 一键导出 XLSX（完全对齐原表）：
   - 无表头，A 列日期序列号（Excel 格式 yyyy/m/d）
   - B 列内容 / C 列销售 / D 列售前售后
-  - 不在公司的记录**红字**
-  - 半天公司半天外出 → 一行；上午下午不同客户 → 两行并合并日期；晚上外出追加行
+  - 不在公司的记录**红字**；周末行 B 列**黄底**、无外出时留空
+  - 全天在公司 → 只一条「公司」；半天公司半天外出 → 一行
+  - 上午下午不同客户 → 两行并合并日期；晚上加班追加行
 
-## 出 APK（Codemagic）
+## 出 APK（GitHub Actions，已跑通）
 
-> ⚠️ 不要走 GitHub App 授权选仓库：它会卡在"拉取仓库列表"。
-> 正确做法是 **Add application → 选 HTTPS/SSH，手动填仓库 URL**，仓库是 public，不需要授权也不需要 SSH key。
+仓库 `zhouyiming0713/worklog-android` 的 `main` 分支配了
+`.github/workflows/build-apk.yml`，**每次 push 自动编译 + 云端签名**。
 
-1. 登录 https://codemagic.io （邮箱验证码登录）。
-2. **Add application** → 选 **HTTPS/SSH**（不是 GitHub）。
-3. Repository URL 填：
-   ```
-   https://github.com/zhouyiming0713/worklog-android.git
-   ```
-   选 **Public repository**，项目类型选 **Android**。
-4. 分支 `main`，配置文件 `codemagic.yaml`（仓库根目录已有）。
-5. **Start new build** → 平台选 **Linux** → 完成后在 Artifacts 下载 `app-release.apk`。
-6. 传到安卓手机安装（需允许"安装未知来源应用"）。
+1. push 代码到 `main`。
+2. 打开仓库 **Actions** 页，等 `Build Android APK` 变绿。
+3. 在该次 run 的 **Artifacts** 下载 `app-release-signed`
+   （内含 `app-release-signed.apk` 和 `worklog.jks`）。
+4. 把 APK 传到安卓手机安装（需允许「安装未知来源应用」）。
+
+依赖源用**官方** `google()` / `mavenCentral()`，Gradle 分发用
+`services.gradle.org`——GitHub 海外 runner 直连最快。
+（曾为极狐国内机器加过阿里云镜像，但海外访问会 502，已改回。）
+
+> ⚠️ **签名密钥 `worklog.jks` 务必保存好**
+> 别名 `worklog`，storepass/keypass 均为 `123456`。
+> 后续版本必须用**同一个 keystore** 签名，否则手机无法覆盖安装，只能卸载重装。
+> 如需换签名，把 keystore 放进仓库并在 workflow 的 Sign APK 步骤改为读取它。
+
+> 说明：极狐 GitLab 的共享 runner 拉不动 Docker 大镜像（Docker Hub 国内不通），
+> 已放弃该路径；Codemagic 也存在登录态卡住的问题，故统一走 GitHub Actions。
 
 ## 本地验证
 
