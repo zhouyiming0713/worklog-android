@@ -26,7 +26,15 @@ jobs:
       - name: Build APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          # 偶发网络抖动时重试 2 次
+          n=0
+          until [ $n -ge 3 ]; do
+            ./gradlew assembleRelease --no-daemon --stacktrace && break
+            n=$((n+1))
+            echo "构建失败，第 $n 次重试..."
+            sleep 10
+          done
+          [ -f app/build/outputs/apk/release/app-release-unsigned.apk ] || exit 1
 
       - name: Sign APK
         run: |
