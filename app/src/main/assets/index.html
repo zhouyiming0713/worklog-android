@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>外出记录</title>
+<style>
+  :root{
+    --blue:#1960D2; --blue-d:#1351b4; --red:#E23B3B; --bg:#F2F4F7;
+    --card:#FFFFFF; --text:#1c2230; --sub:#6b7280; --line:#e5e8ee;
+    --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:16px}
+  body{padding-top:var(--safe-t)}
+  .header{background:var(--blue);color:#fff;padding:16px 18px 14px;position:sticky;top:0;z-index:10;
+    box-shadow:0 2px 10px rgba(25,96,210,.18)}
+  .header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.5px}
+  .header p{margin:4px 0 0;font-size:12px;opacity:.85}
+  .page{display:none;padding:14px 14px calc(90px + var(--safe-b))}
+  .page.active{display:block}
+  .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px;
+    box-shadow:0 1px 4px rgba(20,30,60,.06)}
+  .card.out{border:1px solid rgba(226,59,59,.35)}
+  .slot-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .slot-title{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#9aa3b2}
+  .card.out .dot{background:var(--red)}
+  .seg{display:flex;background:#eef1f6;border-radius:10px;padding:3px}
+  .seg button{flex:1;border:0;background:transparent;padding:7px 14px;border-radius:8px;
+    font-size:14px;color:var(--sub);font-weight:600;cursor:pointer}
+  .seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .seg.red button.on{color:var(--red)}
+  .field{margin-top:12px}
+  .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px;font-weight:600}
+  input[type=text],input[type=date],input[type=month],input[type=time],select{
+    width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px;
+    background:#fff;color:var(--text);outline:none;font-family:inherit}
+  input:focus,select:focus{border-color:var(--blue)}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1;min-width:0}
+  .btn{border:0;border-radius:12px;padding:13px 16px;font-size:15px;font-weight:700;
+    background:var(--blue);color:#fff;cursor:pointer;width:100%}
+  .btn:active{background:var(--blue-d)}
+  .btn.ghost{background:#eef2f9;color:var(--blue)}
+  .btn.danger{background:#fdecec;color:var(--red)}
+  .btn.sm{padding:9px 12px;font-size:14px;width:auto}
+  .hint{font-size:12px;color:var(--sub);line-height:1.6;padding:0 4px}
+  .toggle{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
+  .switch{position:relative;width:50px;height:30px;background:#d1d7e0;border-radius:20px;transition:.2s;flex:none}
+  .switch.on{background:var(--blue)}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;background:#fff;
+    border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .switch.on::after{left:23px}
+  .list-item{padding:13px 4px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .list-item:last-child{border-bottom:0}
+  .list-item .grow{flex:1;min-width:0}
+  .list-item .t{font-weight:600}
+  .list-item .s{font-size:12px;color:var(--sub);margin-top:2px}
+  .list-item.out .s{color:var(--red)}
+  .icon-btn{border:0;background:#f2f4f8;color:var(--red);border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer}
+  .tag{display:inline-block;background:#eef2f9;color:var(--blue);border-radius:8px;padding:5px 10px;
+    font-size:13px;margin:3px 4px 3px 0;font-weight:600}
+  .del-tag{cursor:pointer;color:var(--red);margin-left:5px;font-weight:700}
+  .empty{text-align:center;color:var(--sub);padding:30px 10px;font-size:14px}
+  .tabs{position:fixed;bottom:0;left:0;right:0;height:calc(62px + var(--safe-b));background:#fff;
+    border-top:1px solid var(--line);display:flex;z-index:20;padding-bottom:var(--safe-b);
+    box-shadow:0 -2px 12px rgba(0,0,0,.05)}
+  .tab{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:3px;color:#9aa3b2;font-size:11px;cursor:pointer}
+  .tab.on{color:var(--blue)}
+  .tab .ic{font-size:22px;line-height:1}
+  .section-t{font-size:13px;color:var(--sub);font-weight:700;margin:2px 0 8px;padding-left:2px}
+  .confirm{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .confirm.show{display:flex}
+  .confirm-box{background:#fff;border-radius:18px;padding:22px;width:100%;max-width:340px;text-align:center}
+  .confirm-box h3{margin:0 0 8px;font-size:17px}
+  .confirm-box p{margin:0 0 18px;font-size:14px;color:var(--sub);line-height:1.6}
+  .confirm-box .row button{margin:0}
+  .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:rgba(30,36,50,.92);
+    color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:99;opacity:0;transition:.25s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>外出记录</h1>
+  <p>每天记一下，月初一键导出</p>
+</div>
+
+<!-- 今日 -->
+<div class="page active" id="page-today">
+  <div class="card">
+    <div class="field" style="margin-top:0">
+      <label>日期</label>
+      <input type="date" id="today-date">
+    </div>
+  </div>
+  <div id="slots"></div>
+  <div class="card">
+    <div class="toggle">
+      <div><div class="t">添加晚上记录</div><div class="s" style="font-size:12px;color:var(--sub)">晚上也去了客户时打开</div></div>
+      <div class="switch" id="evening-switch"></div>
+    </div>
+  </div>
+  <p class="hint">不在公司的记录会自动标红；上午或下午只有一个外出时只写一行，两个不同客户自动拆两行。</p>
+</div>
+
+<!-- 月历 -->
+<div class="page" id="page-month">
+  <div class="card">
+    <div class="field" style="margin-top:0"><label>选择月份</label><input type="month" id="month-picker"></div>
+    <button class="btn" id="btn-export" style="margin-top:12px">一键导出本月 XLSX</button>
+  </div>
+  <div class="card" id="month-list"></div>
+</div>
+
+<!-- 设置 -->
+<div class="page" id="page-settings">
+  <div class="card">
+    <div class="section-t">每日提醒</div>
+    <div id="reminder-list"></div>
+    <div class="row" style="margin-top:10px">
+      <input type="time" id="new-reminder-time" value="12:00">
+      <button class="btn sm" id="btn-add-reminder" style="flex:0 0 84px">添加</button>
+    </div>
+    <div class="toggle" style="border-top:1px solid var(--line);margin-top:12px">
+      <div><div class="t">每月 1 号导出提醒</div></div>
+      <div class="switch" id="monthly-switch"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-t">销售名称</div>
+    <div id="sales-list"></div>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="new-sales" placeholder="新增销售姓名">
+      <button class="btn sm" id="btn-add-sales" style="flex:0 0 68px">添加</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-t">数据</div>
+    <button class="btn ghost" id="btn-backup" style="margin-bottom:10px">导出数据备份 JSON</button>
+    <button class="btn danger" id="btn-reset">清空全部数据</button>
+  </div>
+  <p class="hint">数据只保存在本机，不会上传。更换手机前请先导出备份。</p>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-page="today"><span class="ic">📅</span>今日</button>
+  <button class="tab" data-page="month"><span class="ic">🗓️</span>月历</button>
+  <button class="tab" data-page="settings"><span class="ic">⚙️</span>设置</button>
+</div>
+
+<div class="confirm" id="confirm">
+  <div class="confirm-box">
+    <h3 id="confirm-title">确认</h3>
+    <p id="confirm-msg"></p>
+    <div class="row">
+      <button class="btn ghost" id="confirm-cancel">取消</button>
+      <button class="btn" id="confirm-ok">确定</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
