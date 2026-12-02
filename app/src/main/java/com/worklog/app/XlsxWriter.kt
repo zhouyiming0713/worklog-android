@@ -15,7 +15,8 @@ object XlsxWriter {
 
     private data class Row(
         val text: String, val sales: String, val kind: String,
-        val red: Boolean, val isNewDay: Boolean, val serial: Int?
+        val red: Boolean, val isNewDay: Boolean, val serial: Int?,
+        val weekend: Boolean = false
     )
 
     fun build(rowsJson: String): ByteArray {
@@ -31,7 +32,8 @@ object XlsxWriter {
                     o.optString("kind", ""),
                     o.optBoolean("red", false),
                     o.optBoolean("isNewDay", false),
-                    serial
+                    serial,
+                    o.optBoolean("weekend", false)
                 ))
             }
         } catch (e: Exception) {
@@ -96,14 +98,18 @@ object XlsxWriter {
 <font><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/></font>
 <font><sz val="11"/><color rgb="FFFF0000"/><name val="Calibri"/><family val="2"/></font>
 </fonts>
-<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
+<cellXfs count="8">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>
+<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/>
+<xf numFmtId="164" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1" applyNumberFormat="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>
+<xf numFmtId="164" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>
@@ -151,7 +157,7 @@ object XlsxWriter {
             } else {
                 line.append("<c r=\"A$n\" s=\"1\"/>")
             }
-            val txtStyle = if (r.red) 2 else 0
+            val txtStyle = if (r.weekend) (if (r.red) 6 else 4) else (if (r.red) 2 else 0)
             line.append(cell("B$n", r.text, txtStyle))
             line.append(cell("C$n", r.sales, txtStyle))
             line.append(cell("D$n", r.kind, txtStyle))

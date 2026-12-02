@@ -122,19 +122,26 @@
   function renderMonth() {
     const y = currentMonth.getFullYear(), m = currentMonth.getMonth() + 1;
     $('month-picker').value = `${y}-${W.pad(m)}`;
+    // 统计
+    const st = W.monthStats(y, m);
+    $('month-stats').innerHTML = `
+      <div class="stat"><div class="stat-n">${st.outCount}</div><div class="stat-l">外出次数</div></div>
+      <div class="stat"><div class="stat-n">${st.officeDays}</div><div class="stat-l">在公司天数</div></div>`;
     const list = $('month-list');
     let html = '';
     for (let d = 1; d <= W.daysInMonth(y, m); d++) {
       const key = W.dayKey(y, m, d);
       const rec = W.getData().days[key];
+      const wd = W.weekdayOf(y, m, d);
+      const isWeekend = (wd === 0 || wd === 6);
       let summary = '';
       let hasOut = false;
       if (rec && rec.slots.length) {
         summary = rec.slots.map(s => `${W.PERIOD_LABEL[s.period] || ''}：${W.display(s)}`).join('  ');
         hasOut = rec.slots.some(s => s.isOut);
       }
-      html += `<div class="list-item ${hasOut ? 'out' : ''}" data-key="${key}">
-        <div class="grow"><div class="t">${key}</div><div class="s">${esc(summary)}</div></div>
+      html += `<div class="list-item ${hasOut ? 'out' : ''} ${isWeekend ? 'weekend' : ''}" data-key="${key}">
+        <div class="grow"><div class="t">${key} <span class="wk">周${W.WEEK_NAMES[wd]}</span>${isWeekend ? '<span class="wkend-tag">周末</span>' : ''}</div><div class="s">${esc(summary)}</div></div>
       </div>`;
     }
     list.innerHTML = html || '<div class="empty">本月还没有记录</div>';

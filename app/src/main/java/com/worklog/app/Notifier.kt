@@ -106,10 +106,44 @@ object Notifier {
         if (cal.timeInMillis <= System.currentTimeMillis()) {
             cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
         }
+        // 用系统级精确闹钟（状态栏显示闹钟图标，系统时钟可见，不易被省电策略延迟）
+        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
         try {
-            am.setRepeating(AlarmManager.RTC_WAKEUP, cal.timeInMillis, AlarmManager.INTERVAL_DAY, pi)
+            am.setAlarmClock(info, pi)
         } catch (e: Exception) {
-            am.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+        }
+    }
+
+    /** 每日闹钟触发后，排下一次（由 AlarmReceiver 调用） */
+    fun scheduleNextDaily(context: Context, tag: String) {
+        val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val json = prefs.getString(KEY_REMINDERS, "[]") ?: "[]"
+        val reminders = parseReminders(json)
+        val r = reminders.find { tag == "daily_${it.id}" } ?: return
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra("title", "填写今日外出记录")
+            putExtra("body", "上午和下午去哪了？花 10 秒记一下。")
+            putExtra("tag", tag)
+        }
+        val index = reminders.indexOf(r)
+        val pi = PendingIntent.getBroadcast(
+            context, 1000 + index, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, r.hour)
+            set(java.util.Calendar.MINUTE, r.minute)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
+        try {
+            am.setAlarmClock(info, pi)
+        } catch (e: Exception) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
         }
     }
 
@@ -124,11 +158,42 @@ object Notifier {
         if (cal.timeInMillis <= System.currentTimeMillis()) {
             cal.add(java.util.Calendar.MONTH, 1)
         }
-        // 用每天检查的方式近似「每月 1 号」，避免不同月份天数差异导致 setRepeating 漂移
+        // 精确闹钟；AlarmReceiver 每天过滤只在本月 1 号弹
+        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
         try {
-            am.setRepeating(AlarmManager.RTC_WAKEUP, cal.timeInMillis, AlarmManager.INTERVAL_DAY, pi)
+            am.setAlarmClock(info, pi)
         } catch (e: Exception) {
-            am.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+        }
+    }
+
+    /** 月初提醒触发后，排下个月的 1 号 */
+    fun scheduleNextMonthly(context: Context) {
+        val prefs = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_MONTHLY, true)) return
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra("title", "导出上个月的工作统计")
+            putExtra("body", "月初了，打开 App 一键导出上个月记录。")
+            putExtra("tag", "monthly")
+        }
+        val pi = PendingIntent.getBroadcast(
+            context, 9999, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            set(java.util.Calendar.HOUR_OF_DAY, 9)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.MONTH, 1)
+        }
+        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
+        try {
+            am.setAlarmClock(info, pi)
+        } catch (e: Exception) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
         }
     }
 

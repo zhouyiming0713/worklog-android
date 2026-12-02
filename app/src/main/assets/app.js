@@ -175,6 +175,11 @@
     return Math.floor(utc / 86400000) + 25569;
   }
 
+  const WEEK_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
+  function weekdayOf(y, m, d) {
+    return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0=周日 6=周六
+  }
+
   /** 生成导出行 —— 与 iOS XLSXWriter.rows 完全一致 */
   function buildRows(year, month) {
     const result = [];
@@ -187,9 +192,12 @@
       const mOut = !!m1.isOut, aOut = !!a.isOut, eOut = !!e.isOut;
       const serial = excelSerial(year, month, d);
 
+      const wd = weekdayOf(year, month, d);
+      const isWeekend = (wd === 0 || wd === 6);
       let dayRows = [];
       if (!mOut && !aOut && !eOut) {
-        dayRows.push({ text: '公司', sales: '', kind: '', red: false });
+        // 周末无外出：内容留空（与原表一致，标黄由 xlsx 侧根据 serial 判断）
+        dayRows.push({ text: isWeekend ? '' : '公司', sales: '', kind: '', red: false });
       } else if (mOut && aOut) {
         if (display(m1) === display(a) && m1.sales === a.sales && m1.kind === a.kind) {
           dayRows.push({ text: `上午：${display(m1)}  下午：${display(a)}`, sales: m1.sales, kind: m1.kind, red: true });
@@ -201,7 +209,7 @@
         const out = mOut ? m1 : a;
         dayRows.push({ text: `上午：${display(m1)}  下午：${display(a)}`, sales: out.sales, kind: out.kind, red: true });
       } else {
-        dayRows.push({ text: '公司', sales: '', kind: '', red: false });
+        dayRows.push({ text: isWeekend ? '' : '公司', sales: '', kind: '', red: false });
       }
 
       if (eOut) {
@@ -211,7 +219,8 @@
       dayRows.forEach((r, i) => {
         result.push({
           text: r.text, sales: r.sales, kind: r.kind, red: r.red,
-          isNewDay: i === 0, serial: i === 0 ? serial : null
+          isNewDay: i === 0, serial: i === 0 ? serial : null,
+          weekend: isWeekend
         });
       });
     }
@@ -248,6 +257,22 @@
     recordFor, slotFor, updateSlot, setEvening, display,
     addCustomer, addSales, removeSales,
     addReminder, removeReminder, setMonthly, applyReminders, resetAll,
-    buildRows, exportXlsx, exportBackup, save
+    buildRows, exportXlsx, exportBackup, save,
+    WEEK_NAMES, weekdayOf,
+    /** 月历统计：外出次数（按客户时段计）、在公司天数 */
+    monthStats: function (y, m) {
+      let outCount = 0, officeDays = 0;
+      const count = daysInMonth(y, m);
+      for (let d = 1; d <= count; d++) {
+        const key = dayKey(y, m, d);
+        const rec = data.days[key];
+        const slots = (rec && rec.slots) || [];
+        const outs = slots.filter(s => s.isOut && (s.customer || '').trim());
+        outCount += outs.length;
+        const anyOut = slots.some(s => s.isOut);
+        if (!anyOut) officeDays++;
+      }
+      return { outCount: outCount, officeDays: officeDays };
+    }
   };
 })();

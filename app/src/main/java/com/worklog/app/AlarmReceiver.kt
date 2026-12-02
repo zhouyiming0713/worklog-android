@@ -15,7 +15,12 @@ class AlarmReceiver : BroadcastReceiver() {
         if (tag == "monthly") {
             val day = Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
             if (day != 1) return
+            Notifier.scheduleNextMonthly(context)
         }
         Notifier.showNotification(context, title, body, tag)
+        // 每日闹钟触发后自动排下一次（setAlarmClock 是一次性的）
+        if (tag.startsWith("daily_")) {
+            Notifier.scheduleNextDaily(context, tag)
+        }
     }
 }
