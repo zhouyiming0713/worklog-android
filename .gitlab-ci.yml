@@ -1,0 +1,19 @@
+image: mingc/android-build-box:latest
+
+stages:
+  - build
+
+build_apk:
+  stage: build
+  tags:
+    - saas-linux-medium-amd64
+  variables:
+    GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  script:
+    - java -version
+    - chmod +x ./gradlew
+    - ./gradlew assembleRelease --no-daemon --stacktrace
+  artifacts:
+    paths:
+      - app/build/outputs/apk/release/*.apk
+    expire_in: 1 month

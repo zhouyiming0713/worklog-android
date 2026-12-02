@@ -24,10 +24,19 @@
 
 ## 出 APK（Codemagic）
 
-1. 登录 Codemagic → Add application → GitHub → 选 `zhouyiming0713/worklog-android`
-2. 配置文件自动识别 `codemagic.yaml`
-3. Start new build → 完成后在 Artifacts 下载 `app-release.apk`
-4. 传到安卓手机安装（需允许"安装未知来源应用"）
+> ⚠️ 不要走 GitHub App 授权选仓库：它会卡在"拉取仓库列表"。
+> 正确做法是 **Add application → 选 HTTPS/SSH，手动填仓库 URL**，仓库是 public，不需要授权也不需要 SSH key。
+
+1. 登录 https://codemagic.io （邮箱验证码登录）。
+2. **Add application** → 选 **HTTPS/SSH**（不是 GitHub）。
+3. Repository URL 填：
+   ```
+   https://github.com/zhouyiming0713/worklog-android.git
+   ```
+   选 **Public repository**，项目类型选 **Android**。
+4. 分支 `main`，配置文件 `codemagic.yaml`（仓库根目录已有）。
+5. **Start new build** → 平台选 **Linux** → 完成后在 Artifacts 下载 `app-release.apk`。
+6. 传到安卓手机安装（需允许"安装未知来源应用"）。
 
 ## 本地验证
 
