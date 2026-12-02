@@ -1,4 +1,4 @@
-image: mingc/android-build-box:latest
+image: docker.m.daocloud.io/mingc/android-build-box:latest
 
 stages:
   - build
