@@ -28,9 +28,26 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
 
+      - name: Sign APK
+        run: |
+          UNSIGNED=app/build/outputs/apk/release/app-release-unsigned.apk
+          keytool -genkeypair -keystore worklog.jks \
+            -storepass 123456 -keypass 123456 -alias worklog \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=WorkLog, OU=WorkLog, O=WorkLog, L=Beijing, ST=Beijing, C=CN"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          echo "apksigner: $APKSIGNER"
+          "$APKSIGNER" sign --ks worklog.jks \
+            --ks-pass pass:123456 --key-pass pass:123456 \
+            --out app-release-signed.apk "$UNSIGNED"
+          "$APKSIGNER" verify app-release-signed.apk
+          ls -la app-release-signed.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-release
-          path: app/build/outputs/apk/release/*.apk
+          name: app-release-signed
+          path: |
+            app-release-signed.apk
+            worklog.jks
           retention-days: 30
