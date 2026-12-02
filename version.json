@@ -1,0 +1,13 @@
+{
+  "versionCode": 2,
+  "versionName": "1.1",
+  "size": 2615891,
+  "sha256": "c8bfa64298a2158741b7caa6420a1c70c2e3792ba74d359b04661e6b44b8da6c",
+  "notes": "支持应用内检查更新，覆盖安装不丢数据",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/zhouyiming0713/worklog-android@main/updates/worklog-2.apk",
+  "apkMirrors": [
+    "https://cdn.jsdelivr.net/gh/zhouyiming0713/worklog-android@main/updates/worklog-2.apk",
+    "https://fastly.jsdelivr.net/gh/zhouyiming0713/worklog-android@main/updates/worklog-2.apk",
+    "https://raw.githubusercontent.com/zhouyiming0713/worklog-android/main/updates/worklog-2.apk"
+  ]
+}
