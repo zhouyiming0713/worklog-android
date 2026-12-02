@@ -96,6 +96,42 @@ object Notifier {
         monthlyPi?.let { am.cancel(it) }
     }
 
+    /** 是否具备精确闹钟能力（Android 12+ 需要；13+ 声明 USE_EXACT_ALARM 后自动授予） */
+    fun hasExactAlarm(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return try {
+            am.canScheduleExactAlarms()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * 按优先级排一次闹钟：系统级闹钟 -> 精确闹钟 -> 普通闹钟。
+     * 三级降级保证「没有精确闹钟权限时也不会崩、也还能响」，只是可能被系统延迟几分钟。
+     */
+    private fun arm(am: AlarmManager, triggerAt: Long, pi: PendingIntent): Boolean {
+        try {
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, pi), pi)
+            return true
+        } catch (e: SecurityException) {
+            // 缺精确闹钟权限，往下走降级
+        } catch (e: Exception) {
+        }
+        try {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            return true
+        } catch (e: Exception) {
+        }
+        return try {
+            am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun setDailyAlarm(am: AlarmManager, pi: PendingIntent, hour: Int, minute: Int) {
         val cal = java.util.Calendar.getInstance().apply {
             set(java.util.Calendar.HOUR_OF_DAY, hour)
@@ -106,13 +142,8 @@ object Notifier {
         if (cal.timeInMillis <= System.currentTimeMillis()) {
             cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
         }
-        // 用系统级精确闹钟（状态栏显示闹钟图标，系统时钟可见，不易被省电策略延迟）
-        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
-        try {
-            am.setAlarmClock(info, pi)
-        } catch (e: Exception) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-        }
+        // 系统级精确闹钟：状态栏显示闹钟图标、免 Doze 打盹、定时精确到秒
+        arm(am, cal.timeInMillis, pi)
     }
 
     /** 每日闹钟触发后，排下一次（由 AlarmReceiver 调用） */
@@ -139,12 +170,7 @@ object Notifier {
             set(java.util.Calendar.MILLISECOND, 0)
             add(java.util.Calendar.DAY_OF_YEAR, 1)
         }
-        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
-        try {
-            am.setAlarmClock(info, pi)
-        } catch (e: Exception) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-        }
+        arm(am, cal.timeInMillis, pi)
     }
 
     private fun setMonthlyAlarm(am: AlarmManager, pi: PendingIntent) {
@@ -159,12 +185,7 @@ object Notifier {
             cal.add(java.util.Calendar.MONTH, 1)
         }
         // 精确闹钟；AlarmReceiver 每天过滤只在本月 1 号弹
-        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
-        try {
-            am.setAlarmClock(info, pi)
-        } catch (e: Exception) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-        }
+        arm(am, cal.timeInMillis, pi)
     }
 
     /** 月初提醒触发后，排下个月的 1 号 */
@@ -189,12 +210,7 @@ object Notifier {
             set(java.util.Calendar.MILLISECOND, 0)
             add(java.util.Calendar.MONTH, 1)
         }
-        val info = AlarmManager.AlarmClockInfo(cal.timeInMillis, pi)
-        try {
-            am.setAlarmClock(info, pi)
-        } catch (e: Exception) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-        }
+        arm(am, cal.timeInMillis, pi)
     }
 
     private fun parseReminders(json: String): List<Reminder> {
@@ -236,6 +252,9 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(pi)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)   // 按闹钟类别，锁屏/勿扰表现更接近闹钟
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .build()
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(tag.hashCode(), notification)

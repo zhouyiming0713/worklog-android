@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -52,6 +53,27 @@ class MainActivity : AppCompatActivity() {
 
         // App 启动时按当前设置重新排程（防止开机 receiver 没跑成功）
         try { Notifier.rescheduleFromPrefs(this) } catch (_: Exception) {}
+        ensureExactAlarmPermission()
+    }
+
+    /**
+     * Android 12+ 排精确闹钟需要「闹钟和提醒」权限，没有权限时提醒会被系统延迟甚至静默丢掉。
+     * 声明 USE_EXACT_ALARM 后一般自动授予，这里只做兜底：缺权限时引导一次（只引导一次）。
+     */
+    private fun ensureExactAlarmPermission() {
+        try {
+            if (Notifier.hasExactAlarm(this)) return
+            val prefs = getSharedPreferences("worklog_prefs", MODE_PRIVATE)
+            if (prefs.getBoolean("asked_exact_alarm", false)) return
+            prefs.edit().putBoolean("asked_exact_alarm", true).apply()
+            val pkgUri = Uri.parse("package:$packageName")
+            try {
+                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkgUri))
+            } catch (e: Exception) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
+            }
+        } catch (_: Exception) {
+        }
     }
 
     private fun requestNotificationPermission() {
