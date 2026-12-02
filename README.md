@@ -41,11 +41,11 @@
 `services.gradle.org`——GitHub 海外 runner 直连最快。
 （曾为极狐国内机器加过阿里云镜像，但海外访问会 502，已改回。）
 
-> ⚠️ **签名密钥已固化为仓库 Secret `WORKLOG_KEYSTORE`**
+> ⚠️ **签名密钥已固化**（`.github/worklog.jks.b64`，base64 文本）
 > keystore 别名 `worklog`，storepass/keypass 均为 `123456`。
-> workflow 每次从 Secret 读取**同一个 keystore** 签名，因此后续版本可直接覆盖安装。
-> 请另行备份 `WorkLog-签名密钥.jks`；若 Secret 丢失，用备份重新写入即可。
-> 换签名会导致已安装的 App 无法覆盖升级，只能卸载重装。
+> workflow 每次解码**同一个 keystore** 签名，因此后续版本可直接覆盖安装。
+> 请另行备份 `WorkLog-签名密钥.jks`。换签名会导致无法覆盖升级，只能卸载重装。
+> 注：仓库为 public，该密钥仅用于本自用 App 签名（不上架商店）；如介意可将仓库设为 private。
 
 > 说明：极狐 GitLab 的共享 runner 拉不动 Docker 大镜像（Docker Hub 国内不通），
 > 已放弃该路径；Codemagic 也存在登录态卡住的问题，故统一走 GitHub Actions。
