@@ -1,4 +1,4 @@
-image: docker.1ms.run/mingc/android-build-box:latest
+image: mingc/android-build-box:latest
 
 stages:
   - build
