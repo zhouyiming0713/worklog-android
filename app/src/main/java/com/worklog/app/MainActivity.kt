@@ -18,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import org.json.JSONObject
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
@@ -68,6 +69,18 @@ class MainActivity : AppCompatActivity() {
         if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
+    /** 把更新事件推回网页（网页侧监听 window.onUpdateEvent） */
+    fun emitUpdateEvent(event: JSONObject) {
+        runOnUiThread {
+            try {
+                webView.evaluateJavascript(
+                    "window.onUpdateEvent && window.onUpdateEvent($event);", null
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     /** 供网页调用的原生能力 */
     class WebBridge(private val activity: MainActivity) {
 
@@ -103,6 +116,25 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 activity.runOnUiThread { Toast.makeText(activity, "导出失败：${e.message}", Toast.LENGTH_LONG).show() }
             }
+        }
+
+        /** 当前版本信息（网页初始化时读取） */
+        @JavascriptInterface
+        fun appVersion(): String = JSONObject()
+            .put("versionName", UpdateManager.currentVersionName(activity))
+            .put("versionCode", UpdateManager.currentVersionCode(activity))
+            .toString()
+
+        /** 检查更新，customUrl 为空则用内置更新源 */
+        @JavascriptInterface
+        fun checkUpdate(customUrl: String) {
+            UpdateManager.checkUpdate(activity, customUrl) { activity.emitUpdateEvent(it) }
+        }
+
+        /** 下载已发现的更新包，并拉起系统安装器覆盖安装 */
+        @JavascriptInterface
+        fun downloadUpdate() {
+            UpdateManager.downloadAndInstall(activity) { activity.emitUpdateEvent(it) }
         }
 
         /** 解析 base64 数据并分享（网页生成的通用文件） */

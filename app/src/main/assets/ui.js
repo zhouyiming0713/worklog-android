@@ -226,7 +226,113 @@
   }
   function attr(s) { return esc(s); }
 
+  // ---------- 版本更新 ----------
+  const NB = window.NativeBridge;
+  const canNative = () => !!(NB && typeof NB.checkUpdate === 'function');
+  const upd = { available: false };
+
+  function updStatus(text, isErr) {
+    const el = $('update-status');
+    el.style.display = text ? 'block' : 'none';
+    el.className = 'update-status' + (isErr ? ' err' : '');
+    el.innerHTML = text || '';
+  }
+
+  function initUpdateCard() {
+    const nameEl = $('ver-name'), codeEl = $('ver-code');
+    $('update-url').value = localStorage.getItem('worklog.updateUrl') || '';
+    if (!canNative()) {
+      nameEl.textContent = '网页预览';
+      codeEl.textContent = '装到手机后才能检查更新';
+      $('btn-check-update').disabled = true;
+      return;
+    }
+    try {
+      const v = JSON.parse(NB.appVersion());
+      nameEl.textContent = 'v' + v.versionName;
+      codeEl.textContent = 'build ' + v.versionCode;
+    } catch (e) {
+      nameEl.textContent = '—';
+    }
+  }
+
+  // 原生通过 evaluateJavascript 调用
+  window.onUpdateEvent = function (ev) {
+    if (!ev || !ev.type) return;
+    const btnCheck = $('btn-check-update');
+    const btnInstall = $('btn-install-update');
+    const prog = $('update-progress');
+    const bar = $('update-bar');
+    switch (ev.type) {
+      case 'checking':
+        btnCheck.disabled = true;
+        updStatus('正在检查新版本…');
+        prog.style.display = 'none';
+        btnInstall.style.display = 'none';
+        break;
+      case 'latest':
+        btnCheck.disabled = false;
+        upd.available = false;
+        updStatus('已是最新版本 v' + ev.versionName);
+        prog.style.display = 'none';
+        btnInstall.style.display = 'none';
+        break;
+      case 'available':
+        btnCheck.disabled = false;
+        upd.available = true;
+        updStatus(
+          '发现新版本 v' + esc(ev.versionName) +
+          (ev.size ? '（' + (ev.size / 1048576).toFixed(1) + ' MB）' : '') +
+          (ev.notes ? '<br>' + esc(ev.notes) : '') +
+          '<br>覆盖安装，本地记录不会丢失。');
+        prog.style.display = 'none';
+        bar.style.width = '0%';
+        btnInstall.style.display = 'block';
+        btnInstall.textContent = '立即更新';
+        break;
+      case 'downloading':
+        btnCheck.disabled = true;
+        btnInstall.style.display = 'none';
+        prog.style.display = 'block';
+        bar.style.width = (ev.percent || 0) + '%';
+        updStatus('正在下载新版本… ' + (ev.percent || 0) + '%');
+        break;
+      case 'installing':
+        btnCheck.disabled = false;
+        prog.style.display = 'none';
+        btnInstall.style.display = 'none';
+        updStatus('已启动安装，按系统提示点「安装」即可，数据会保留。', false);
+        break;
+      case 'need_permission':
+        btnCheck.disabled = false;
+        prog.style.display = 'none';
+        btnInstall.style.display = 'block';
+        updStatus(esc(ev.message || '请先允许安装未知应用'), true);
+        break;
+      case 'error':
+        btnCheck.disabled = false;
+        prog.style.display = 'none';
+        btnInstall.style.display = upd.available ? 'block' : 'none';
+        updStatus(esc(ev.message || '出错了'), true);
+        break;
+    }
+  };
+
+  $('btn-check-update').onclick = () => {
+    if (!canNative()) { toast('请在手机 App 内使用'); return; }
+    const url = ($('update-url').value || '').trim();
+    localStorage.setItem('worklog.updateUrl', url);
+    NB.checkUpdate(url);
+  };
+
+  $('btn-install-update').onclick = () => {
+    if (!canNative()) { toast('请在手机 App 内使用'); return; }
+    updStatus('准备下载…');
+    NB.downloadUpdate();
+  };
+
   // ---------- 启动 ----------
   renderToday();
   W.applyReminders();
+  initUpdateCard();
 })();

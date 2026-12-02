@@ -88,6 +88,13 @@
   .toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:rgba(30,36,50,.92);
     color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:99;opacity:0;transition:.25s;pointer-events:none}
   .toast.show{opacity:1}
+  .progress{height:8px;background:#eef1f6;border-radius:6px;overflow:hidden;margin-top:10px;display:none}
+  .progress>div{height:100%;width:0;background:var(--blue);transition:width .15s linear}
+  .ver-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .ver-line .t{font-weight:600}
+  .ver-line .s{font-size:12px;color:var(--sub);margin-top:2px}
+  .update-status{font-size:13px;color:var(--sub);line-height:1.6;margin-top:10px;display:none}
+  .update-status.err{color:var(--red)}
 </style>
 </head>
 <body>
@@ -150,6 +157,23 @@
     <div class="section-t">数据</div>
     <button class="btn ghost" id="btn-backup" style="margin-bottom:10px">导出数据备份 JSON</button>
     <button class="btn danger" id="btn-reset">清空全部数据</button>
+  </div>
+  <div class="card">
+    <div class="section-t">版本更新</div>
+    <div class="ver-line">
+      <div>
+        <div class="t">当前版本 <span id="ver-name">—</span></div>
+        <div class="s" id="ver-code"></div>
+      </div>
+      <button class="btn sm" id="btn-check-update" style="flex:0 0 auto">检查更新</button>
+    </div>
+    <div class="update-status" id="update-status"></div>
+    <div class="progress" id="update-progress"><div id="update-bar"></div></div>
+    <button class="btn" id="btn-install-update" style="display:none;margin-top:12px">立即更新</button>
+    <div class="field">
+      <label>更新源（留空自动）</label>
+      <input type="text" id="update-url" placeholder="https://…/version.json">
+    </div>
   </div>
   <p class="hint">数据只保存在本机，不会上传。更换手机前请先导出备份。</p>
 </div>

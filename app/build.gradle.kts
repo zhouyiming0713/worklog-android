@@ -1,6 +1,14 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+}
+
+// 版本号统一由根目录 version.properties 控制，CI 每次发布后自动递增
+val versionProps = Properties().apply {
+    val f = rootProject.file("version.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -11,8 +19,8 @@ android {
         applicationId = "com.worklog.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (versionProps.getProperty("versionCode") ?: "1").trim().toInt()
+        versionName = (versionProps.getProperty("versionName") ?: "1.0").trim()
     }
 
     buildTypes {

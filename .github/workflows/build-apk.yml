@@ -5,17 +5,28 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Read version
+        run: |
+          echo "versionCode=$(sed -n 's/^versionCode=//p' version.properties | tr -d '\r')" >> "$GITHUB_ENV"
+          echo "versionName=$(sed -n 's/^versionName=//p' version.properties | tr -d '\r')" >> "$GITHUB_ENV"
+          echo "本次构建版本：$(sed -n 's/^versionName=//p' version.properties) / $(sed -n 's/^versionCode=//p' version.properties)"
 
       - name: Check Android SDK
         run: |
@@ -39,7 +50,7 @@ jobs:
       - name: Sign APK
         run: |
           UNSIGNED=app/build/outputs/apk/release/app-release-unsigned.apk
-          # 签名密钥固化在仓库（base64 文本），保证每次构建签名一致
+          # 签名密钥固化在仓库（base64 文本），保证每次构建签名一致，覆盖安装才不会丢数据
           base64 -d .github/worklog.jks.b64 > worklog.jks
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           echo "apksigner: $APKSIGNER"
@@ -57,3 +68,44 @@ jobs:
             app-release-signed.apk
             worklog.jks
           retention-days: 30
+
+      # 把本次构建发布为「应用内更新」可用版本：写入 updates/ 与 version.json 并提交
+      - name: Publish update manifest
+        continue-on-error: true
+        run: |
+          set -u
+          VCODE="$versionCode"
+          VNAME="$versionName"
+          MAJOR=${VNAME%%.*}
+          MINOR=${VNAME##*.}
+          NEXTNAME="$MAJOR.$((MINOR + 1))"
+          mkdir -p updates
+          cp app-release-signed.apk "updates/worklog-$VCODE.apk"
+          # 只保留最新一版，避免仓库变大
+          find updates -name 'worklog-*.apk' ! -name "worklog-$VCODE.apk" -delete
+          SHA=$(sha256sum "updates/worklog-$VCODE.apk" | awk '{print $1}')
+          SIZE=$(stat -c%s "updates/worklog-$VCODE.apk")
+          cat > version.json <<EOF
+          {
+            "versionCode": $VCODE,
+            "versionName": "$VNAME",
+            "size": $SIZE,
+            "sha256": "$SHA",
+            "notes": "支持应用内检查更新，覆盖安装不丢数据",
+            "apkUrl": "https://cdn.jsdelivr.net/gh/zhouyiming0713/worklog-android@main/updates/worklog-$VCODE.apk",
+            "apkMirrors": [
+              "https://cdn.jsdelivr.net/gh/zhouyiming0713/worklog-android@main/updates/worklog-$VCODE.apk",
+              "https://fastly.jsdelivr.net/gh/zhouyiming0713/worklog-android@main/updates/worklog-$VCODE.apk",
+              "https://raw.githubusercontent.com/zhouyiming0713/worklog-android/main/updates/worklog-$VCODE.apk"
+            ]
+          }
+          EOF
+          printf 'versionCode=%s\nversionName=%s\n' "$((VCODE + 1))" "$NEXTNAME" > version.properties
+          git config user.name "worklog-bot"
+          git config user.email "worklog-bot@users.noreply.github.com"
+          git add version.json version.properties updates
+          git commit -m "release: v$VNAME ($VCODE) [skip ci]"
+          git push
+          # 让 jsDelivr 立刻刷新版本号信息（APK 文件名带版本号，本身不需要刷新）
+          curl -s "https://purge.jsdelivr.net/gh/zhouyiming0713/worklog-android@main/version.json" > /dev/null || true
+          echo "已发布 v$VNAME ($VCODE)，下一版将自动为 v$NEXTNAME ($((VCODE + 1)))"

@@ -1,0 +1,18 @@
+# 构建产物
+build/
+app/build/
+.gradle/
+local.properties
+*.iml
+
+# 本地交付/调试临时目录（不要入库；CI 发布的 updates/ 要入库，故不忽略）
+dist/
+apk_output/
+final_apk/
+final_tmp/
+*.zip
+
+# 私钥绝不能入库
+.github-deploy-key
+.github-deploy-key.pub
+worklog.jks

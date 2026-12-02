@@ -18,6 +18,7 @@
 - 日多条定时提醒（预置 12:00、18:00，可自加），每月 1 号导出提醒
 - 提醒使用**系统精确闹钟**（`setAlarmClock`，状态栏有闹钟图标，触发后自动排下一次）
 - 月历页：显示周几、周末标黄、统计卡（外出次数 / 在公司天数）
+- **应用内自更新**：设置页「检查更新」→ 下载 → 拉起系统安装器覆盖安装，数据不丢
 - 数据备份导出 / 清空
 - 一键导出 XLSX（完全对齐原表）：
   - 无表头，A 列日期序列号（Excel 格式 yyyy/m/d）
@@ -25,6 +26,38 @@
   - 不在公司的记录**红字**；周末行 B 列**黄底**、无外出时留空
   - 全天在公司 → 只一条「公司」；半天公司半天外出 → 一行
   - 上午下午不同客户 → 两行并合并日期；晚上加班追加行
+
+## 应用内自更新（侧载 APK 专用）
+
+设置页底部有「版本更新」卡片：`检查更新` → 显示新版本与大小 → `立即更新` →
+下载 → 拉起系统安装器 → 点「安装」覆盖，**本地记录与提醒设置全部保留**。
+
+原理与必要条件：
+
+- 版本号统一由根目录 **`version.properties`** 控制（构造函数里读入 `versionCode`/`versionName`）。
+- App 拉取 `version.json` 比对 `versionCode`，大于当前才提示更新。
+- **覆盖安装保留数据的前提**：包名一致 + **签名证书一致** + `versionCode` 递增。
+  三项任一不满足，系统会拒绝覆盖（签名不同只能卸载重装，数据会丢）。
+- 需要 `INTERNET` + `REQUEST_INSTALL_PACKAGES` 权限，首次会跳到「安装未知应用」授权页，
+  授权后返回再点一次「立即更新」即可（已下载的包不会重复下载）。
+- 安装前 App 会校验下载包的包名、版本号、签名，与当前安装不一致则直接报错，不会拉起安装器。
+
+### 发布新版本
+
+1. 改代码，push 到 `main`。
+2. CI 自动编译签名，成功后自动：
+   - 把签名包放到 `updates/worklog-<versionCode>.apk`（只保留最新一版）
+   - 生成 `version.json`（含 `versionCode` / `size` / `sha256` / 多个下载镜像）
+   - 提交时带 `[skip ci]`，并自动把 `version.properties` 递增（如 1.1 → 1.2）
+   - 调 jsDelivr purge，让版本信息立刻刷新
+3. 手机上打开 App → 设置 → 检查更新 → 立即更新。
+
+`version.json` 的读取顺序（国内优先）：`cdn.jsdelivr.net` → `fastly.jsdelivr.net` →
+`raw.githubusercontent.com`。若三者都不通，可在「更新源」输入框填自定义的 `version.json` 地址
+（例如放到自己服务器上），App 会只用这个地址。
+
+> 说明：仓库内 `updates/` 会随每次发布新增一个约 2.6 MB 的 APK（旧版自动删除），
+> git 历史会慢慢变大，属于正常现象。
 
 ## 出 APK（GitHub Actions，已跑通）
 
@@ -64,7 +97,8 @@ python tools/check_android.py
 app/src/main/
   assets/          内嵌网页（index.html / app.js 数据逻辑 / ui.js 界面）
   java/com/worklog/app/
-    MainActivity.kt     WebView 容器 + JS 桥接（通知/分享）
+    MainActivity.kt     WebView 容器 + JS 桥接（通知/分享/更新）
+    UpdateManager.kt    检查更新 + 下载 + 校验 + 拉起系统安装器
     Notifier.kt         通知排程（每日/每月）
     AlarmReceiver.kt    通知触发
     BootReceiver.kt     开机恢复排程
