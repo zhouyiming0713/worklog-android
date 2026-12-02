@@ -37,12 +37,11 @@ jobs:
           [ -f app/build/outputs/apk/release/app-release-unsigned.apk ] || exit 1
 
       - name: Sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.WORKLOG_KEYSTORE }}
         run: |
           UNSIGNED=app/build/outputs/apk/release/app-release-unsigned.apk
-          keytool -genkeypair -keystore worklog.jks \
-            -storepass 123456 -keypass 123456 -alias worklog \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=WorkLog, OU=WorkLog, O=WorkLog, L=Beijing, ST=Beijing, C=CN"
+          echo "$KEYSTORE_B64" | base64 -d > worklog.jks
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           echo "apksigner: $APKSIGNER"
           "$APKSIGNER" sign --ks worklog.jks \
